@@ -1,0 +1,55 @@
+name: Clean up old CI runs
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Delete completed CI runs older than this many days (minimum 1)"
+        required: true
+        type: number
+
+jobs:
+  cleanup-old-runs:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete old CI runs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        env:
+          RETENTION_DAYS: ${{ inputs.days }}
+        with:
+          script: |
+            const retentionDays = Number(process.env.RETENTION_DAYS);
+            if (!Number.isSafeInteger(retentionDays) || retentionDays < 1) {
+              throw new Error('days must be a whole number of at least 1.');
+            }
+
+            const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+            for (const workflow of ['ci.yml', 'ci-win.yml']) {
+              const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                ...context.repo,
+                workflow_id: workflow,
+                per_page: 100,
+              });
+              let deleted = 0;
+              for (const run of runs) {
+                if (run.status !== 'completed' || !(Date.parse(run.created_at) < cutoff)) {
+                  continue;
+                }
+
+                try {
+                  await github.rest.actions.deleteWorkflowRun({
+                    ...context.repo,
+                    run_id: run.id,
+                  });
+                  deleted++;
+                } catch (error) {
+                  if (error.status !== 404) {
+                    throw error;
+                  }
+                  core.warning(`${workflow} run ${run.id} was not found.`);
+                }
+              }
+              core.info(`Deleted ${deleted} completed ${workflow} runs older than ${retentionDays} days.`);
+            }

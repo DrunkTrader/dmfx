@@ -1,0 +1,13 @@
+RUN: PYTHONPATH=%dmfx_plugin_dir %python -B %testutils/create_discarded_records_fixture.py %t.map.bin %t.all.map.bin
+RUN: %python -B %testutils/make_elf_reader_fixture.py %t.elf
+RUN: %objroot/test/discarded-records-probe %t.map.bin %t.all.map.bin %t.elf
+RUN: mkdir -p %t.work
+RUN: cd %t.work && %dmfx --dashboard --map-file %t.map.bin
+RUN: %objroot/test/html-dashboard-data-probe --map-file %t.map.bin > %t.reference.json
+RUN: %python -B %testutils/check_html_dashboard_data.py check %t.work/dmfx_DiscardedRecords.test.tmp.map.bin_dashboard %t.reference.json
+RUN: %python -B %testutils/check_discarded_dashboard.py %t.work/dmfx_DiscardedRecords.test.tmp.map.bin_dashboard %t.reference.json
+RUN: mkdir -p %t.elf-work
+RUN: cd %t.elf-work && %dmfx --dashboard --map-file %t.all.map.bin --elf %t.elf
+RUN: %objroot/test/html-dashboard-data-probe --map-file %t.all.map.bin --elf %t.elf > %t.elf-reference.json
+RUN: %python -B %testutils/check_html_dashboard_data.py check %t.elf-work/dmfx_DiscardedRecords.test.tmp.all.map.bin_dashboard %t.elf-reference.json
+RUN: %python -B %testutils/check_contains.py %t.elf-work/dmfx_DiscardedRecords.test.tmp.all.map.bin_dashboard/symbols.html "bss_buffer"
