@@ -222,30 +222,38 @@ TEST_F(TextMapConverter, RecordedFieldsAndCustomOutput) {
 }
 
 TEST_F(TextMapConverter, LongSymbolNamesRemainReadable) {
-  const std::string longName(BinarySchema::DefaultStringSize + 1, 'f');
-  {
-    std::ofstream map(textMapPath);
-    ASSERT_TRUE(map.good());
-    map << "# Output Section and Layout\n"
-           ".text\t0x1000\t0x10 # Offset: 0x80, Alignment: 0x4, Flags: "
-           "SHF_ALLOC|SHF_EXECINSTR, Type: SHT_PROGBITS\n"
-           ".text\t0x1000\t0x10\tmember.o\t"
-           "#SHT_PROGBITS,SHF_ALLOC|SHF_EXECINSTR,4\n"
-           "\t0x1000\t\t"
-        << longName << "\n";
+  constexpr std::size_t tableLimit = BinarySchema::StringTableEntrySize;
+  for (const std::size_t length :
+       {std::size_t{BinarySchema::DefaultStringSize} + 1, tableLimit,
+        tableLimit + 1}) {
+    SCOPED_TRACE(length);
+    const std::string longName(length, 'f');
+    {
+      std::ofstream map(textMapPath);
+      ASSERT_TRUE(map.good());
+      map << "# Output Section and Layout\n"
+             ".text\t0x1000\t0x10 # Offset: 0x80, Alignment: 0x4, Flags: "
+             "SHF_ALLOC|SHF_EXECINSTR, Type: SHT_PROGBITS\n"
+             ".text\t0x1000\t0x10\tmember.o\t"
+             "#SHT_PROGBITS,SHF_ALLOC|SHF_EXECINSTR,4\n"
+             "\t0x1000\t\t"
+          << longName << "\n";
+    }
+
+    TextMapToBinaryConverter converter;
+    std::string generatedPath;
+    std::string error;
+    ASSERT_TRUE(converter.convert(textMapPath, generatedPath, error)) << error;
+
+    MapConfig config;
+    config.setMapFileName(generatedPath);
+    MapData mapData(&config);
+    ASSERT_EQ(0, mapData.readBinaryMap()) << "load map with a long symbol name";
+    ASSERT_EQ(2, mapData.getResolvedSymbolVector().size());
+    const std::string storedName = mapData.getSymbolNameFromID(1);
+    EXPECT_EQ(std::min(length, tableLimit), storedName.size());
+    EXPECT_EQ(0, longName.compare(0, storedName.size(), storedName));
   }
-
-  TextMapToBinaryConverter converter;
-  std::string generatedPath;
-  std::string error;
-  ASSERT_TRUE(converter.convert(textMapPath, generatedPath, error)) << error;
-
-  MapConfig config;
-  config.setMapFileName(generatedPath);
-  MapData mapData(&config);
-  ASSERT_EQ(0, mapData.readBinaryMap()) << "load map with a long symbol name";
-  ASSERT_EQ(2, mapData.getResolvedSymbolVector().size());
-  EXPECT_EQ(longName, mapData.getSymbolNameFromID(1));
 }
 
 TEST_F(TextMapConverter, HexagonReproducer) {
