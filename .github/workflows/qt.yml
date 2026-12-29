@@ -307,10 +307,12 @@ jobs:
 
       - name: Summarize Qt build
         if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
         run: |
           {
             echo '## Qt library build'
-            echo "- Job result: ${{ job.status }}"
+            echo "- Job result: $JOB_STATUS"
             echo "- Qt ref: $QT_REF"
             echo '- Modules: qtbase, qtcharts, qt5compat; plugins: offscreen, XCB'
             echo '- Artifact: qt6-ubuntu24-x86_64; diagnostics: qt-build-logs'

@@ -656,13 +656,17 @@ jobs:
 
       - name: Summarize CI result
         if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          ELD_RUN_ID: ${{ steps.nightly-artifact.outputs.run_id }}
+          ELD_ARTIFACT_ID: ${{ steps.nightly-artifact.outputs.artifact_id }}
         run: |
           {
             echo '## DMFX CI'
-            echo "- Job result: ${{ job.status }}"
+            echo "- Job result: $JOB_STATUS"
             echo '- Compiler/LLVM/ELD: downloaded libc++ SDK; Qt: qtbase, qtcharts, qt5compat'
             echo "- ELD nightly source: $SOURCE_REPOSITORY / $SOURCE_WORKFLOW"
-            echo "- ELD nightly run: ${{ steps.nightly-artifact.outputs.run_id }}; artifact: ${{ steps.nightly-artifact.outputs.artifact_id }}"
+            echo "- ELD nightly run: $ELD_RUN_ID; artifact: $ELD_ARTIFACT_ID"
             echo '- Checks: lit tests, LLVM/Python coverage, installed tools, Qt loader paths, DMFXPy import'
             echo '- Package: dmfx-ubuntu24-x86_64; logs and coverage: dmfx-coverage'
           } >> "$GITHUB_STEP_SUMMARY"
