@@ -20,11 +20,14 @@
 #include <dm/Core/MapData.h>
 #include <dm/Layout/InputAnalysisWindow.h>
 #include <dm/Layout/InputSectionWindow.h>
+#include <dm/Layout/OutputSectionWindow.h>
 #include <dm/Layout/SearchGridLayout.h>
 #include <dm/Layout/SearchWindow.h>
 #include <dm/Layout/SummaryWindow.h>
+#include <dm/Layout/SymbolsWindow.h>
 #include <dm/Widgets/InputSectionsTableView.h>
 #include <dm/Widgets/MapTableView.h>
+#include <dm/Widgets/OutputSectionTableView.h>
 
 #include <iostream>
 #include <string>
@@ -66,6 +69,24 @@ size_t visibleRows(const DMFX::MapTableView *table) {
       ++rows;
   }
   return rows;
+}
+
+template <typename Window>
+void openEmptyOutputSections(Window &window, const char *actionName) {
+  SCOPED_TRACE(actionName);
+  auto *action =
+      window.template findChild<QAction *>(QString::fromLatin1(actionName));
+  ASSERT_NE(nullptr, action) << "find Output Sections action";
+  action->trigger();
+
+  auto *outputSectionWindow = window.getOutputSectionWindowForTesting();
+  ASSERT_NE(nullptr, outputSectionWindow) << "open Output Sections view";
+  const auto *table =
+      outputSectionWindow->template findChild<DMFX::OutputSectionTableView *>();
+  ASSERT_NE(nullptr, table) << "find Output Sections table";
+  EXPECT_TRUE(table->isVisible()) << "empty table is shown";
+  EXPECT_EQ(0, table->rowCount()) << "table has no rows";
+  std::cout << actionName << " opened an empty view\n";
 }
 } // namespace
 
@@ -172,4 +193,29 @@ TEST(RelocatableInputs, SupportsSummaryAndDrilldownsWithoutOutputSections) {
   std::cout
       << "Relocatable input routes sections only through Input Sections\n";
   std::cout << "Relocatable input probe passed\n";
+}
+
+TEST(RelocatableInputs, OpensEmptyOutputSectionsFromToolbars) {
+  const int argc = DMFXTest::argumentCount();
+  char **argv = DMFXTest::arguments();
+  if (argc != 3 || (std::string(argv[1]) != "--elf" &&
+                    std::string(argv[1]) != "--archive"))
+    FAIL() << "usage: " << argv[0] << " <--elf|--archive> <path>";
+
+  DMFX::MapConfig config;
+  if (std::string(argv[1]) == "--archive")
+    config.setArchiveFileName(argv[2]);
+  else
+    config.setELFFileName(argv[2]);
+  DMFX::MapData mapData(&config);
+  ASSERT_EQ(0, mapData.readBinaryMap()) << "read relocatable input";
+  ASSERT_FALSE(mapData.hasOutputSections());
+
+  DMFX::DMFXInfo dInfo;
+  DMFX::InputAnalysisWindow inputAnalysis(&config, &dInfo, &mapData, nullptr);
+  openEmptyOutputSections(inputAnalysis, "InputAnalysisOutputSectionsAction");
+  DMFX::SymbolsWindow symbols(&config, &dInfo, &mapData, nullptr);
+  openEmptyOutputSections(symbols, "SymbolsOutputSectionsAction");
+  DMFX::InputSectionWindow inputSections(&config, &dInfo, &mapData, nullptr);
+  openEmptyOutputSections(inputSections, "InputSectionsOutputSectionsAction");
 }

@@ -46,10 +46,8 @@ OutputSectionTableView::OutputSectionTableView(
       IsInputAnalysisView(isInputAnalysisView) {
   tableData = std::make_unique<OutputSectionTableData>(config, DInfo, mapData);
   tableData->prepareOutputSectionData();
-  if (tableData->hasData()) {
-    outputSectionTableView = this;
-    tableControl = std::make_unique<OutputSectionTableControl>();
-  }
+  outputSectionTableView = this;
+  tableControl = std::make_unique<OutputSectionTableControl>();
 }
 
 OutputSectionTableView::~OutputSectionTableView() {
@@ -229,6 +227,8 @@ void OutputSectionTableView::highlightOutputSectionsForLinkerScriptIDs(
 }
 
 void OutputSectionTableView::clearHighlight() {
+  if (HighlightedCells.empty())
+    return;
   QBrush brush = item(0, 1)->background();
   for (auto cell : HighlightedCells)
     cell->setBackground(brush);
