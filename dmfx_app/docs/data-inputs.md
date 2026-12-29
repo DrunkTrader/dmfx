@@ -24,7 +24,9 @@ for a sibling `.bin` file by replacing the `.elf` suffix with `.bin`.
 
 Bitsery deserialization applies bounded string reads and bounded container reads
 through `MapData::MaxSizes` so malformed input cannot request unbounded string
-or container growth during loading. After deserialization, `MapData` validates
+or container growth during loading. String-table entries may be up to
+64 KiB, so long symbol names are not rejected by the 2048-byte limit that
+applies to other string fields. After deserialization, `MapData` validates
 string-table and record references before accepting the binary map. Invalid
 references cause the binary input to be rejected rather than exposing
 partially linked records to the views.
