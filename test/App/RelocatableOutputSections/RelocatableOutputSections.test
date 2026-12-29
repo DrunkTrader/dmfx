@@ -1,0 +1,18 @@
+#UNSUPPORTED: windows
+#---RelocatableOutputSections.test---- Empty Output Sections View -------#
+#BEGIN_COMMENT
+# Verifies that the Output Sections toolbar actions open an empty view for a
+# relocatable ELF object and for a static archive of relocatable members.
+#END_COMMENT
+#START_TEST
+RUN: %clang %clangOpts -c %p/../RelocatableInputs/Inputs/relocatable_input.c -o %t.o
+RUN: %ar rcs %t.a %t.o
+RUN: QT_QPA_PLATFORM=offscreen %objroot/test/relocatable-input-probe --elf %t.o --gtest_filter=RelocatableInputs.OpensEmptyOutputSectionsFromToolbars > %t.elf.out
+RUN: %filecheck %s --input-file=%t.elf.out
+RUN: QT_QPA_PLATFORM=offscreen %objroot/test/relocatable-input-probe --archive %t.a --gtest_filter=RelocatableInputs.OpensEmptyOutputSectionsFromToolbars > %t.archive.out
+RUN: %filecheck %s --input-file=%t.archive.out
+
+CHECK: InputAnalysisOutputSectionsAction opened an empty view
+CHECK: SymbolsOutputSectionsAction opened an empty view
+CHECK: InputSectionsOutputSectionsAction opened an empty view
+#END_TEST
