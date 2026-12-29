@@ -19,6 +19,7 @@ namespace BinarySchema {
 
 inline constexpr int DefaultStringSize = 2048;
 inline constexpr int LinkerScriptContentsSize = 1024 * 1024;
+inline constexpr int StringTableEntrySize = 64 * 1024;
 // ----------------------
 // Context and helpers
 // ----------------------
@@ -57,11 +58,9 @@ template <typename S, typename T>
 static inline void serializeStringVectorWithMaxElements(S &s,
                                                         std::vector<T> &vec) {
   auto &limits = s.template context<MaxSizes>();
-  // For each string element, serialize it with a max size constraint from
-  // context
   s.container(vec, static_cast<std::size_t>(limits.vector_size),
-              [&limits](S &s, std::string &str) {
-                s.text1b(str, static_cast<std::size_t>(limits.string_size));
+              [](S &s, std::string &str) {
+                s.text1b(str, static_cast<std::size_t>(StringTableEntrySize));
               });
   // s.container(vec, static_cast<std::size_t>(limits.vector_size),
   //             [](S& s, T& element) { s.text1b(str, limits.vector_size); });

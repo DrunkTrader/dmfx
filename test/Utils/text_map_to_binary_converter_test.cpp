@@ -5,6 +5,8 @@
 
 #include "gtest_support.h"
 
+#include <dm/Config/MapConfig.h>
+#include <dm/Core/MapData.h>
 #include <dm/Core/TextMapToBinaryConverter.h>
 
 #include <bitsery/adapter/stream.h>
@@ -217,6 +219,33 @@ TEST_F(TextMapConverter, RecordedFieldsAndCustomOutput) {
             converter.informationalMessages()[0].find("MapHeader"));
   ASSERT_NE(std::string::npos,
             converter.informationalMessages()[6].find("Trampoline"));
+}
+
+TEST_F(TextMapConverter, LongSymbolNamesRemainReadable) {
+  const std::string longName(BinarySchema::DefaultStringSize + 1, 'f');
+  {
+    std::ofstream map(textMapPath);
+    ASSERT_TRUE(map.good());
+    map << "# Output Section and Layout\n"
+           ".text\t0x1000\t0x10 # Offset: 0x80, Alignment: 0x4, Flags: "
+           "SHF_ALLOC|SHF_EXECINSTR, Type: SHT_PROGBITS\n"
+           ".text\t0x1000\t0x10\tmember.o\t"
+           "#SHT_PROGBITS,SHF_ALLOC|SHF_EXECINSTR,4\n"
+           "\t0x1000\t\t"
+        << longName << "\n";
+  }
+
+  TextMapToBinaryConverter converter;
+  std::string generatedPath;
+  std::string error;
+  ASSERT_TRUE(converter.convert(textMapPath, generatedPath, error)) << error;
+
+  MapConfig config;
+  config.setMapFileName(generatedPath);
+  MapData mapData(&config);
+  ASSERT_EQ(0, mapData.readBinaryMap()) << "load map with a long symbol name";
+  ASSERT_EQ(2, mapData.getResolvedSymbolVector().size());
+  EXPECT_EQ(longName, mapData.getSymbolNameFromID(1));
 }
 
 TEST_F(TextMapConverter, HexagonReproducer) {

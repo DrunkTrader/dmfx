@@ -99,7 +99,7 @@ struct StringTable {
     const auto [iterator, inserted] =
         ids.emplace(value, static_cast<uint32_t>(values.size()));
     if (inserted)
-      values.push_back(value);
+      values.push_back(value.substr(0, StringTableEntrySize));
     return iterator->second;
   }
 };

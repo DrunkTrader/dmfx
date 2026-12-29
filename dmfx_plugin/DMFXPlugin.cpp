@@ -37,6 +37,8 @@ constexpr uint32_t ELFSectionFlagAlloc = 0x2;
 constexpr uint32_t ELFSectionFlagExecInstr = 0x4;
 
 constexpr std::size_t maxStringSize = DMFX::BinarySchema::DefaultStringSize;
+constexpr std::size_t maxStringTableEntrySize =
+    DMFX::BinarySchema::StringTableEntrySize;
 constexpr std::size_t maxLinkerScriptContentsSize =
     DMFX::BinarySchema::LinkerScriptContentsSize;
 
@@ -386,7 +388,7 @@ void DMFXPlugin::recordStringsSentinel() { getOrStoreStringID(""); }
 
 uint32_t DMFXPlugin::getOrStoreStringID(const std::string &name) {
   if (StringMap.insert({name, StringID}).second) {
-    strings.push_back(name);
+    strings.push_back(clampString(name, maxStringTableEntrySize));
     return StringID++;
   } else
     return StringMap[name];
