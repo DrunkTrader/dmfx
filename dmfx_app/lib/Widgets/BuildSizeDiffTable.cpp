@@ -22,7 +22,6 @@ class BuildSizeDiffTableItem : public QTableWidgetItem {
 public:
   BuildSizeDiffTableItem(uint64_t value, Util::SizeUnit unit)
       : QTableWidgetItem(Util::formatSize(value, unit)), Value(value) {
-    setData(Qt::EditRole, static_cast<qulonglong>(value));
     setToolTip(Util::formatExactBytes(value));
   }
 

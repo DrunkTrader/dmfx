@@ -7,18 +7,98 @@
 #include <QByteArray>
 #include <QTableWidget>
 #include <QTableWidgetItem>
+#include <QTemporaryDir>
 #include <QToolButton>
 
 #include <dm/Config/DMFXContext.h>
 #include <dm/Config/MapConfig.h>
+#include <dm/Config/MapOptions.h>
 #include <dm/Core/DMFXInfo.h>
 #include <dm/Core/MapData.h>
+#include <dm/Core/TextMapToBinaryConverter.h>
 #include <dm/Layout/DiffWindow.h>
 #include <dm/Layout/ELFDiffWindow.h>
 #include <dm/Support/Util.h>
+#include <dm/Widgets/BuildSizeDiffTable.h>
+#include <dm/Widgets/PaddingTableView.h>
 
+#include <fstream>
 #include <iostream>
 #include <string>
+
+namespace {
+
+std::string writeMap(const QTemporaryDir &directory, const QString &name,
+                     const std::string &codeSize) {
+  const std::string textMapPath = directory.filePath(name).toStdString();
+  std::ofstream(textMapPath)
+      << "# Output Section and Layout\n"
+         ".text\t0x1000\t"
+      << codeSize
+      << " # Offset: 0x1000, Alignment: 0x4, Flags: "
+         "SHF_ALLOC|SHF_EXECINSTR, Type: SHT_PROGBITS\n"
+         "PADDING\t0x1010\t0x20\t0xaa\n";
+
+  DMFX::TextMapToBinaryConverter converter;
+  std::string binaryMapPath;
+  std::string error;
+  EXPECT_TRUE(converter.convert(textMapPath, binaryMapPath, error)) << error;
+  return binaryMapPath;
+}
+
+std::string cellText(const QTableWidget &table, int row, int column) {
+  const auto *item = table.item(row, column);
+  return item ? item->text().toStdString() : "<missing>";
+}
+
+} // namespace
+
+TEST(TableSizeUnits, CellTextMatchesHeaderUnit) {
+  QTemporaryDir directory;
+  ASSERT_TRUE(directory.isValid());
+  DMFX::MapConfig oldConfig;
+  oldConfig.setMapFileName(writeMap(directory, "old.map", "0x500000"));
+  DMFX::MapConfig newConfig;
+  newConfig.setMapFileName(writeMap(directory, "new.map", "0x700000"));
+  DMFX::MapData oldMapData(&oldConfig);
+  DMFX::MapData newMapData(&newConfig);
+  ASSERT_EQ(0, oldMapData.readBinaryMap()) << "read old map";
+  ASSERT_EQ(0, newMapData.readBinaryMap()) << "read new map";
+
+  DMFX::BuildSizeDiffTable buildSizeDiff(&oldMapData, &newMapData);
+  const auto *table = buildSizeDiff.findChild<QTableWidget *>();
+  ASSERT_NE(nullptr, table) << "find Build Size Diff table";
+  int codeColumn = -1;
+  for (int column = 0; column < table->columnCount(); ++column)
+    if (table->horizontalHeaderItem(column)->text() ==
+        QStringLiteral("Code (MB)"))
+      codeColumn = column;
+  ASSERT_NE(-1, codeColumn) << "find Code column in MB";
+  EXPECT_EQ("5", cellText(*table, 0, codeColumn)) << "old size in MB";
+  EXPECT_EQ("7", cellText(*table, 1, codeColumn)) << "new size in MB";
+  EXPECT_EQ("+2", cellText(*table, 2, codeColumn)) << "delta in MB";
+}
+
+TEST(TableSizeUnits, PaddingOffsetsAndFillAreHexadecimal) {
+  QTemporaryDir directory;
+  ASSERT_TRUE(directory.isValid());
+  DMFX::MapConfig config;
+  config.setMapFileName(writeMap(directory, "padding.map", "0x100"));
+  DMFX::MapData mapData(&config);
+  ASSERT_EQ(0, mapData.readBinaryMap()) << "read map";
+
+  DMFX::MapOptions options;
+  DMFX::PaddingTableView paddingView(nullptr, &config, nullptr, &options,
+                                     &mapData);
+  paddingView.prepareView(DMFX::DMFXContext::defaultContext());
+  const auto *table = paddingView.findChild<QTableWidget *>();
+  ASSERT_NE(nullptr, table) << "find padding table";
+  ASSERT_EQ(1, table->rowCount());
+  EXPECT_EQ("0x10", cellText(*table, 0, 1)) << "start offset";
+  EXPECT_EQ("0x30", cellText(*table, 0, 2)) << "end offset";
+  EXPECT_EQ("32", cellText(*table, 0, 3)) << "padding size";
+  EXPECT_EQ("0xaa", cellText(*table, 0, 4)) << "fill value";
+}
 
 TEST(TableSizeUnits, ScalesSizesAndRestoresColumns) {
   const int argc = DMFXTest::argumentCount();
