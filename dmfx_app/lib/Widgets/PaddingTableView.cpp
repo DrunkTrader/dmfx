@@ -25,7 +25,6 @@ public:
       setText(QString::fromStdString("0x") + QString::number(value, 16));
     else
       setText(QString::number(value));
-    setData(Qt::EditRole, static_cast<qulonglong>(value));
   }
 
   bool operator<(const QTableWidgetItem &other) const override {
